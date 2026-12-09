@@ -10,15 +10,38 @@ proc get_db_tech_checked { } {
   return $tech
 }
 
+proc run_with_hbt_options {keys command} {
+  set mapidx ""
+  if { [dict exists $keys -hbt_mapidx] } {
+    if { ![dict exists $keys -hbt_info] } {
+      utl::error EST 360 "-hbt_mapidx requires -hbt_info."
+    }
+    set mapidx [dict get $keys -hbt_mapidx]
+    if { $mapidx eq "" } {
+      utl::error EST 361 "-hbt_mapidx requires a filename."
+    }
+  }
+  if { [dict exists $keys -hbt_info] } {
+    return [est::with_hbt_placement [dict get $keys -hbt_info] $mapidx $command]
+  }
+  return [{*}$command]
+}
+
 # namespace eval est
 }
 
 sta::define_cmd_args "estimate_parasitics" { -placement|-global_routing \
-                                            [-spef_file filename]}
+                                            [-spef_file filename] \
+                                            [-hbt_info filename] [-hbt_mapidx filename]}
 
 proc estimate_parasitics { args } {
   sta::parse_key_args "estimate_parasitics" args \
-    keys {-spef_file} flags {-placement -global_routing}
+    keys {-spef_file -hbt_info -hbt_mapidx} flags {-placement -global_routing}
+
+  if { ([info exists keys(-hbt_info)] || [info exists keys(-hbt_mapidx)])
+       && (![info exists flags(-placement)] || [info exists flags(-global_routing)]) } {
+    utl::error EST 362 "HBInfo requires placement parasitic estimation (-placement)."
+  }
 
   set filename ""
   if { [info exists keys(-spef_file)] } {
@@ -27,7 +50,9 @@ proc estimate_parasitics { args } {
 
   if { [info exists flags(-placement)] } {
     if { [est::check_corner_wire_caps] } {
-      est::estimate_parasitics_cmd "placement" $filename
+      est::run_with_hbt_options [array get keys] [list est::estimate_parasitics_cmd placement $filename]
+    } elseif { [info exists keys(-hbt_info)] || [info exists keys(-hbt_mapidx)] } {
+      utl::error EST 363 "Set wire RC before estimating placement parasitics with HBInfo."
     }
   } elseif { [info exists flags(-global_routing)] } {
     if { [grt::have_routes] } {

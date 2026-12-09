@@ -22,6 +22,7 @@
 #include "db_sta/SpefWriter.hh"
 #include "db_sta/dbNetwork.hh"
 #include "db_sta/dbSta.hh"
+#include "est/ScopedHbtPlacement.h"
 #include "est/SteinerTree.h"
 #include "grt/GRoute.h"
 #include "grt/GlobalRouter.h"
@@ -105,19 +106,26 @@ void EstimateParasitics::setLayerRC(odb::dbTechLayer* layer,
                                     double res,
                                     double cap)
 {
-  if (layer_res_.empty()) {
-    int layer_count = db_->getTech()->getLayerCount();
-    int corner_count = sta_->scenes().size();
-    layer_res_.resize(layer_count);
-    layer_cap_.resize(layer_count);
-    for (int i = 0; i < layer_count; i++) {
-      layer_res_[i].resize(corner_count);
-      layer_cap_[i].resize(corner_count);
-    }
+  const size_t index = layer->getNumber();
+  if (layer_rc_.size() <= index) {
+    layer_rc_.resize(index + 1);
   }
+  auto& corners = layer_rc_[index];
+  if (corners.size() <= corner->index()) {
+    corners.resize(corner->index() + 1);
+  }
+  corners[corner->index()] = LayerRC{res, cap};
+}
 
-  layer_res_[layer->getNumber()][corner->index()] = res;
-  layer_cap_[layer->getNumber()][corner->index()] = cap;
+bool EstimateParasitics::hasLayerRC(odb::dbTechLayer* layer,
+                                    const sta::Scene* corner) const
+{
+  if (layer == nullptr || corner == nullptr) {
+    return false;
+  }
+  const size_t index = layer->getNumber();
+  return index < layer_rc_.size() && corner->index() < layer_rc_[index].size()
+         && layer_rc_[index][corner->index()].has_value();
 }
 
 void EstimateParasitics::layerRC(odb::dbTechLayer* layer,
@@ -126,13 +134,13 @@ void EstimateParasitics::layerRC(odb::dbTechLayer* layer,
                                  double& res,
                                  double& cap) const
 {
-  if (layer_res_.empty()) {
+  if (hasLayerRC(layer, corner)) {
+    const auto& rc = *layer_rc_[layer->getNumber()][corner->index()];
+    res = rc.res;
+    cap = rc.cap;
+  } else {
     res = 0.0;
     cap = 0.0;
-  } else {
-    const int layer_level = layer->getNumber();
-    res = layer_res_[layer_level][corner->index()];
-    cap = layer_cap_[layer_level][corner->index()];
   }
 }
 
@@ -616,10 +624,18 @@ void EstimateParasitics::estimateWireParasitics(sta::SpefWriter* spef_writer)
 
     sortClkAndSignalLayers();
 
+    const size_t previous_count
+        = hbt_placement_ ? hbt_placement_->estimateCount() : 0;
     odb::dbSet<odb::dbNet> nets = block_->getNets();
     for (auto db_net : nets) {
       sta::Net* cur_net = db_network_->dbToSta(db_net);
       estimateWireParasitic(cur_net, spef_writer);
+    }
+    if (hbt_placement_) {
+      logger_->info(EST,
+                    478,
+                    "Estimated placement RC through a fixed HBT for {} nets.",
+                    hbt_placement_->estimateCount() - previous_count);
     }
     parasitics_src_ = ParasiticsSrc::placement;
     parasitics_invalid_.clear();
@@ -647,7 +663,8 @@ void EstimateParasitics::estimateWireParasitic(const sta::Pin* drvr_pin,
       // cap the elmore delay is gigantic. Annotate with zero
       // wire capacitance to prevent wireload model parasitics from being used.
       makePadParasitic(net, spef_writer);
-    } else {
+    } else if (!hbt_placement_
+               || !hbt_placement_->estimate(drvr_pin, net, spef_writer)) {
       estimateWireParasiticSteiner(drvr_pin, net, spef_writer);
     }
   }
@@ -892,7 +909,7 @@ odb::dbTechLayer* EstimateParasitics::getPinLayer(const sta::Pin* pin)
 
 double EstimateParasitics::computeAverageCutResistance(sta::Scene* scene)
 {
-  if (layer_res_.empty()) {
+  if (layer_rc_.empty()) {
     return 0.0;
   }
 
@@ -916,8 +933,9 @@ double EstimateParasitics::computeAverageCutResistance(sta::Scene* scene)
        layer_idx++) {
     odb::dbTechLayer* layer = db_->getTech()->findLayer(layer_idx);
     if (layer && layer->getType() == odb::dbTechLayerType::CUT) {
-      const float resistance = layer_res_[layer_idx][scene->index()];
-      total_resistance += resistance;
+      double resistance, capacitance;
+      layerRC(layer, scene, resistance, capacitance);
+      total_resistance += static_cast<float>(resistance);
       count++;
     }
   }
@@ -951,7 +969,7 @@ void EstimateParasitics::parasiticNodeConnectPins(
       sta::ParasiticNode* pin_node
           = parasitics->ensureParasiticNode(parasitic, pin, network_);
       if (connected_pins.find(pin) == connected_pins.end()) {
-        if (tree_layer != nullptr && !layer_res_.empty()) {
+        if (tree_layer != nullptr && !layer_rc_.empty()) {
           odb::dbTechLayer* pin_layer = getPinLayer(pin);
 
           insertViaResistances(pin_layer,
@@ -996,8 +1014,9 @@ void EstimateParasitics::insertViaResistances(odb::dbTechLayer* pin_layer,
     const int cut_layer_idx = pin_layer_idx < tree_layer_idx
                                   ? pin_layer_idx + 1
                                   : pin_layer_idx - 1;
-    const double cut_res
-        = std::max(layer_res_[cut_layer_idx][corner->index()], 1.0e-3);
+    double resistance, capacitance;
+    layerRC(db_->getTech()->findLayer(cut_layer_idx), corner, resistance, capacitance);
+    const double cut_res = std::max(resistance, 1.0e-3);
     parasitics->makeResistor(parasitic, resistor_id++, cut_res, pin_node, node);
   } else if (pin_layer_idx == tree_layer_idx) {
     // Add a small resistor between the pin node and tree node to keep
@@ -1016,8 +1035,9 @@ void EstimateParasitics::insertViaResistances(odb::dbTechLayer* pin_layer,
       sta::ParasiticNode* mid_node = parasitics->ensureParasiticNode(
           parasitic, net, ++max_node_index, network_);
 
-      const double cut_res
-          = std::max(layer_res_[layer_idx][corner->index()], 1.0e-3);
+      double resistance, capacitance;
+      layerRC(cut_layer, corner, resistance, capacitance);
+      const double cut_res = std::max(resistance, 1.0e-3);
 
       sta::ParasiticNode* from_node = prev_node;
       sta::ParasiticNode* to_node = mid_node;

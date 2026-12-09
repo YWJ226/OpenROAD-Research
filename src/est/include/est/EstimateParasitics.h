@@ -69,6 +69,7 @@ struct ParasiticsCapacitance
 class AbstractSteinerRenderer;
 class OdbCallBack;
 class EstimateParasiticsCallBack;
+class ScopedHbtPlacement;
 
 class EstimateParasitics : public sta::dbStaState
 {
@@ -86,6 +87,7 @@ class EstimateParasitics : public sta::dbStaState
                   const sta::Scene* corner,
                   double res,
                   double cap);
+  bool hasLayerRC(odb::dbTechLayer* layer, const sta::Scene* corner) const;
   void layerRC(odb::dbTechLayer* layer,
                const sta::Scene* corner,
                // Return values.
@@ -145,6 +147,7 @@ class EstimateParasitics : public sta::dbStaState
                          double wire_length,  // meters
                          const sta::Scene* corner);
   bool haveEstimatedParasitics() const;
+  bool hasHbtPlacement() const { return hbt_placement_ != nullptr; }
   void parasiticsInvalid(const sta::Net* net);
   void parasiticsInvalid(const odb::dbNet* net);
   void eraseParasitics(const sta::Net* net);
@@ -201,6 +204,8 @@ class EstimateParasitics : public sta::dbStaState
   utl::Logger* getLogger() { return logger_; }
 
  private:
+  friend class ScopedHbtPlacement;
+  ScopedHbtPlacement* hbt_placement_ = nullptr;
   void ensureParasitics();
   void estimateWireParasiticSteiner(const sta::Pin* drvr_pin,
                                     const sta::Net* net,
@@ -250,8 +255,11 @@ class EstimateParasitics : public sta::dbStaState
   std::vector<odb::dbTechLayer*> signal_layers_;
   std::vector<odb::dbTechLayer*> clk_layers_;
   // Layer RC per wire length indexed by layer->getNumber(), corner->index
-  std::vector<std::vector<double>> layer_res_;  // ohms/meter
-  std::vector<std::vector<double>> layer_cap_;  // Farads/meter
+  struct LayerRC {
+    double res;  // ohms/meter for metal, ohms for CUT
+    double cap;  // Farads/meter for metal
+  };
+  std::vector<std::vector<std::optional<LayerRC>>> layer_rc_;
   // Signal wire RC indexed by corner->index
   std::vector<ParasiticsResistance> wire_signal_res_;   // ohms/metre
   std::vector<ParasiticsCapacitance> wire_signal_cap_;  // Farads/meter

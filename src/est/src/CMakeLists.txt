@@ -13,6 +13,8 @@ swig_lib(NAME      est
 add_library(est_lib
     EstimateParasitics.cpp
     EstimateParasiticsCallBack.cpp
+    HbtPlacement.cpp
+    HbtPlacementParasitics.cpp
     MakeWireParasitics.cpp
     OdbCallBack.cpp
     SteinerTree.cpp
@@ -47,6 +49,8 @@ target_link_libraries(est_lib
     dbSta_lib
     grt_lib
     utl_lib
+  PRIVATE
+    tdp_hbinfo
 )
 
 target_link_libraries(est

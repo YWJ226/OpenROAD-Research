@@ -31,12 +31,16 @@ cc_library(
     srcs = [
         "src/EstimateParasitics.cpp",
         "src/EstimateParasiticsCallBack.cpp",
+        "src/HbtPlacement.cpp",
+        "src/HbtPlacementParasitics.cpp",
         "src/MakeWireParasitics.cpp",
         "src/OdbCallBack.cpp",
         "src/SteinerTree.cpp",
     ],
     hdrs = [
         "include/est/EstimateParasitics.h",
+        "include/est/HbtPlacement.h",
+        "include/est/ScopedHbtPlacement.h",
         "include/est/SteinerTree.h",
     ],
     includes = [
@@ -52,6 +56,7 @@ cc_library(
         "//src/odb",
         "//src/sta:opensta_lib",
         "//src/stt",
+        "//src/tdp:hbinfo",
         "//src/utl",
         "@boost.container_hash",
         "@boost.multi_array",
