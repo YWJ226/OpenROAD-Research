@@ -6,6 +6,9 @@ sta::define_cmd_args "global_placement" {\
     [-force_center_initial_place]\
     [-skip_nesterov_place]\
     [-timing_driven]\
+    [-timing_driven_no_resize]\
+    [-hbt_info filename]\
+    [-hbt_mapidx filename]\
     [-routability_driven]\
     [-disable_timing_driven]\
     [-disable_routability_driven]\
@@ -42,7 +45,7 @@ sta::define_cmd_args "global_placement" {\
 
 proc global_placement { args } {
   sta::parse_key_args "global_placement" args \
-    keys {-bin_grid_count -density \
+    keys {-bin_grid_count -density -hbt_info -hbt_mapidx \
       -init_density_penalty -init_wirelength_coef \
       -min_phi_coef -max_phi_coef -overflow \
       -reference_hpwl \
@@ -62,6 +65,7 @@ proc global_placement { args } {
       -force_center_initial_place \
       -skip_nesterov_place \
       -timing_driven \
+      -timing_driven_no_resize \
       -routability_driven \
       -routability_use_grt \
       -skip_io \
@@ -72,16 +76,33 @@ proc global_placement { args } {
 
   sta::check_argc_eq0 "global_placement" $args
 
-  if { [info exists flags(-incremental)] } {
-    gpl::replace_incremental_place_cmd [array get keys] [array get flags]
-  } else {
-    gpl::replace_initial_place_cmd [array get keys] [array get flags]
-
-    if { ![info exists flags(-skip_nesterov_place)] } {
-      gpl::replace_nesterov_place_cmd [array get keys] [array get flags]
-    }
+  if { [info exists flags(-timing_driven_no_resize)] &&
+       (![info exists flags(-timing_driven)] || [info exists flags(-skip_nesterov_place)]
+        || [info exists flags(-skip_io)]) } {
+    utl::error GPL 171 "-timing_driven_no_resize requires -timing_driven and is incompatible with -skip_io or -skip_nesterov_place."
   }
-  gpl::replace_reset_cmd
+  if { [info exists keys(-hbt_info)] &&
+       (![info exists flags(-timing_driven)] || [info exists flags(-skip_nesterov_place)]
+        || [info exists flags(-skip_io)]) } {
+    utl::error GPL 170 "-hbt_info requires -timing_driven and is incompatible with -skip_io or -skip_nesterov_place."
+  }
+  set options [array get keys]
+  est::run_with_hbt_options $options [list gpl::run_global_placement $options [array get flags]]
+}
+
+proc gpl::run_global_placement {keys flags} {
+  try {
+    if { [dict exists $flags -incremental] } {
+      gpl::replace_incremental_place_cmd $keys $flags
+    } else {
+      gpl::replace_initial_place_cmd $keys $flags
+      if { ![dict exists $flags -skip_nesterov_place] } {
+        gpl::replace_nesterov_place_cmd $keys $flags
+      }
+    }
+  } finally {
+    gpl::replace_reset_cmd
+  }
 }
 
 sta::define_cmd_args "cluster_flops" {\

@@ -2596,13 +2596,29 @@ void Resizer::findResizeSlackstdp(bool run_journal_restore)
   // }
 }
 
+est::ParasiticsSrc Resizer::timingDrivenParasiticsSrc() const
+{
+  const bool use_global_routes
+      = !estimate_parasitics_->hasHbtPlacement() && global_router_->haveRoutes();
+  return use_global_routes ? est::ParasiticsSrc::global_routing
+                           : est::ParasiticsSrc::placement;
+}
+
+void Resizer::findTimingSlacksNoRepair()
+{
+  estimate_parasitics_->estimateParasitics(timingDrivenParasiticsSrc());
+  sta_->ensureLevelized();
+  graph_ = sta_->graph();
+  // A previous placement or netlist load may have replaced driver vertices.
+  invalidateVertexOrdering();
+  ensureLevelDrvrVertices();
+  findResizeSlacks1();
+}
+
 void Resizer::findResizeSlacks(bool run_journal_restore)
 {
   initBlock();
-
-  est::ParasiticsSrc parasitics_src = global_router_->haveRoutes()
-                                          ? est::ParasiticsSrc::global_routing
-                                          : est::ParasiticsSrc::placement;
+  const auto parasitics_src = timingDrivenParasiticsSrc();
   estimate_parasitics_->setParasiticsSrc(parasitics_src);
   est::IncrementalParasiticsGuard guard(estimate_parasitics_);
   if (run_journal_restore) {

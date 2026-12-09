@@ -47,7 +47,7 @@ NesterovPlace::NesterovPlace(const NesterovPlaceVars& npVars,
 
   db_cbk_ = std::make_unique<nesterovDbCbk>(this);
   nbc_->setCbk(db_cbk_.get());
-  if (npVars_.timingDrivenMode) {
+  if (npVars_.timingDrivenMode && !npVars_.timingDrivenNoResize) {
     db_cbk_->addOwner(pbc_->db()->getChip()->getBlock());
   }
 
@@ -401,26 +401,37 @@ void NesterovPlace::runTimingDriven(int iter,
     // and update GNet's weights from worst timing paths.
     //
     // See timingBase.cpp in detail
-    bool virtual_td_iter
-        = (average_overflow_unscaled_ > npVars_.keepResizeBelowOverflow);
+    ++npVars_.timingDrivenIterCounter;
+    TimingRepairMode repair_mode = TimingRepairMode::kSkip;
+    if (npVars_.timingDrivenNoResize) {
+      log_->info(GPL,
+                 172,
+                 "Timing-driven iteration {}/{}: reweighting nets on the "
+                 "current placement with resizing disabled.",
+                 npVars_.timingDrivenIterCounter,
+                 tb_->getTimingNetWeightOverflowSize());
+    } else {
+      const bool virtual_td_iter
+          = average_overflow_unscaled_ > npVars_.keepResizeBelowOverflow;
+      repair_mode = virtual_td_iter ? TimingRepairMode::kRevert
+                                    : TimingRepairMode::kKeep;
+      log_->info(GPL,
+                 100,
+                 "Timing-driven iteration {}/{}, virtual: {}.",
+                 npVars_.timingDrivenIterCounter,
+                 tb_->getTimingNetWeightOverflowSize(),
+                 virtual_td_iter);
+      log_->info(GPL,
+                 101,
+                 "   Iter: {}, overflow: {:.3f}, keep resizer changes at: {}, "
+                 "HPWL: {}",
+                 iter + 1,
+                 average_overflow_unscaled_,
+                 npVars_.keepResizeBelowOverflow,
+                 nbc_->getHpwl());
+    }
 
-    log_->info(GPL,
-               100,
-               "Timing-driven iteration {}/{}, virtual: {}.",
-               ++npVars_.timingDrivenIterCounter,
-               tb_->getTimingNetWeightOverflowSize(),
-               virtual_td_iter);
-
-    log_->info(GPL,
-               101,
-               "   Iter: {}, overflow: {:.3f}, keep resizer changes at: {}, "
-               "HPWL: {}",
-               iter + 1,
-               average_overflow_unscaled_,
-               npVars_.keepResizeBelowOverflow,
-               nbc_->getHpwl());
-
-    if (!virtual_td_iter) {
+    if (repair_mode == TimingRepairMode::kKeep) {
       db_cbk_->addOwner(pbc_->db()->getChip()->getBlock());
     } else {
       db_cbk_->removeOwner();
@@ -435,7 +446,7 @@ void NesterovPlace::runTimingDriven(int iter,
       nb_gcells_before_td += nb->getGCells().size();
     }
 
-    bool shouldTdProceed = tb_->executeTimingDriven(virtual_td_iter);
+    bool shouldTdProceed = tb_->executeTimingDriven(repair_mode);
     // TODO remove fillers for TD iterations
     // for (auto& nesterov : nbVec_) {
     //   nesterov->cutFillerCells(nbc_->getDeltaArea());
@@ -470,7 +481,7 @@ void NesterovPlace::runTimingDriven(int iter,
                       timing_driven_count));
     }
 
-    if (!virtual_td_iter) {
+    if (repair_mode == TimingRepairMode::kKeep) {
       for (auto& nesterov : nbVec_) {
         nesterov->updateGCellState(wireLengthCoefX_, wireLengthCoefY_);
         // updates order in routability:

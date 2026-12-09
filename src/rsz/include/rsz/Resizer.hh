@@ -471,6 +471,8 @@ class Resizer : public sta::dbStaState, public sta::dbNetworkObserver
   // resizeSlackPreamble must be called before the first findResizeSlacks.
   void resizeSlackPreamble();
   void findResizeSlacks(bool run_journal_restore);
+  // Estimate RC and collect existing net slacks without resizeSlackPreamble().
+  void findTimingSlacksNoRepair();
   void findResizeSlackstdp(bool run_journal_restore);
   // Return nets with worst slack.
   sta::NetSeq resizeWorstSlackNets();
@@ -755,6 +757,7 @@ class Resizer : public sta::dbStaState, public sta::dbNetworkObserver
                    const sta::LibertyCell* replacement,
                    bool journal);
 
+  est::ParasiticsSrc timingDrivenParasiticsSrc() const;
   void findResizeSlacks1();
   sta::Instance* makeInstance(sta::LibertyCell* cell,
                               const char* name,

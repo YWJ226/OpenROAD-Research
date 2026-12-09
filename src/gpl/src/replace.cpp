@@ -318,7 +318,7 @@ int Replace::doNesterovPlace(const int threads,
   }
 
   log_->info(GPL, 7, "---- Execute Nesterov Global Placement.");
-  if (options.timingDrivenMode) {
+  if (options.timingDrivenMode && !options.timingDrivenNoResize) {
     rs_->resizeSlackPreamble();
   }
 

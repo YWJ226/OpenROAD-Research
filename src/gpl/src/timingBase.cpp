@@ -117,12 +117,15 @@ void TimingBase::setTimingNetWeightMax(float max)
   net_weight_max_ = max;
 }
 
-bool TimingBase::executeTimingDriven(bool run_journal_restore)
+bool TimingBase::executeTimingDriven(TimingRepairMode repair_mode)
 {
-  rs_->findResizeSlacks(run_journal_restore);
-
-  if (!run_journal_restore) {
-    nbc_->fixPointers();
+  if (repair_mode == TimingRepairMode::kSkip) {
+    rs_->findTimingSlacksNoRepair();
+  } else {
+    rs_->findResizeSlacks(repair_mode == TimingRepairMode::kRevert);
+    if (repair_mode == TimingRepairMode::kKeep) {
+      nbc_->fixPointers();
+    }
   }
 
   // get worst resize nets

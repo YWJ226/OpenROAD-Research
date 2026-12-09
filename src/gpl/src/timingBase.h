@@ -24,6 +24,13 @@ namespace gpl {
 class NesterovBaseCommon;
 class GNet;
 
+enum class TimingRepairMode
+{
+  kKeep,
+  kRevert,
+  kSkip
+};
+
 class TimingBase
 {
  public:
@@ -46,7 +53,7 @@ class TimingBase
   // updateNetWeight.
   // True: successfully reweighted gnets
   // False: no slacks found
-  bool executeTimingDriven(bool run_journal_restore);
+  bool executeTimingDriven(TimingRepairMode repair_mode);
 
  private:
   grt::GlobalRouter* grt_ = nullptr;
