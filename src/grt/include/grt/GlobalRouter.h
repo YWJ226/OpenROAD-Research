@@ -153,6 +153,7 @@ class GlobalRouter
   void setCongestionReportIterStep(int congestion_report_iter_step);
   void setCongestionReportFile(const char* file_name);
   void setGridOrigin(int x, int y);
+  void setGCellSize(int gcell_size);
   void setAllowCongestion(bool allow_congestion);
   void setResistanceAware(bool resistance_aware);
   void setMacroExtension(int macro_extension);
@@ -185,7 +186,8 @@ class GlobalRouter
   bool isCoveringPin(Net* net, GSegment& segment);
   std::vector<Net*> initFastRoute(int min_routing_layer,
                                   int max_routing_layer,
-                                  bool check_pin_placement = true);
+                                  bool check_pin_placement = true,
+                                  int pin_layer_extension = 2);
   void initFastRouteIncr(std::vector<Net*>& nets);
   // Return GRT layer lengths in dbu's for db_net's route indexed by routing
   // layer.
@@ -196,7 +198,6 @@ class GlobalRouter
   void saveCongestion();
   NetRouteMap& getRoutes();
   void setRoute(odb::dbNet* db_net, const GRoute& route);
-  void clearRoute(odb::dbNet* db_net) { routes_.erase(db_net); }
   NetRouteMap getPartialRoutes();
   Net* getNet(odb::dbNet* db_net);
   int getTileSize() const;
@@ -516,6 +517,7 @@ class GlobalRouter
   FastRouteCore* fastroute_;
   CUGR* cugr_;
   odb::Point grid_origin_;
+  int gcell_size_;
   std::unique_ptr<AbstractGrouteRenderer> groute_renderer_;
   NetRouteMap routes_;
   NetRouteMap partial_routes_;
@@ -542,6 +544,10 @@ class GlobalRouter
   int skip_large_fanout_{std::numeric_limits<int>::max()};
   bool has_macros_or_pads_{false};
   bool check_pin_placement_{true};
+  // TaiWei accepts pin geometries up to two layers above the configured
+  // routing maximum.  TDP explicitly sets this to zero for its private GRT
+  // initialization; all existing callers retain the default value.
+  int pin_layer_extension_{2};
 
   // Region adjustment variables
   std::vector<RegionAdjustment> region_adjustments_;

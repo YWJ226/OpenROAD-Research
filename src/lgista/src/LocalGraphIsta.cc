@@ -121,6 +121,31 @@ void LocalGraphIsta::ensureInit()
   prepared_ = true;
 }
 
+void LocalGraphIsta::propagate(PtGraph* graph, Analysis analysis, AnalyzeTimings* tm)
+{
+  double start = tm ? now_ms() : 0.0;
+  if (analysis != Analysis::MaxOnly) {
+    // The RC reduction already contains both points. Finish both delay
+    // tables before propagating paths (clock tags may use the opposite AP).
+    auto* scene = graph->scene();
+    graph->setAnalysisPoint(scene, sta::MinMax::min());
+    local_sta_->findLocalDelays(graph, arc_delay_calc_);
+    graph->setAnalysisPoint(scene, sta::MinMax::max());
+  }
+  local_sta_->findLocalDelays(graph, arc_delay_calc_);
+  if (analysis != Analysis::MaxOnly)
+    graph->useBothAnalysisPoints();
+  if (tm) { tm->delays_ms += now_ms() - start; start = now_ms(); }
+
+  // Each path selects its own min/max arc delay in a single traversal.
+  local_sta_->findLocalArrivals(graph);
+  if (tm) { tm->arrivals_ms += now_ms() - start; start = now_ms(); }
+  if (analysis != Analysis::Arrivals) {
+    local_sta_->findLocalRequireds(graph);
+    if (tm) tm->requireds_ms += now_ms() - start;
+  }
+}
+
 bool LocalGraphIsta::analyzeAndCommit(sta::Instance* inst, int depth)
 {
   if (inst == nullptr)
@@ -131,11 +156,8 @@ bool LocalGraphIsta::analyzeAndCommit(sta::Instance* inst, int depth)
   if (!local_sta_->makePtGraph(&pt_graph, inst, -1, depth))
     return false;
 
-  local_sta_->findLocalDelays(&pt_graph, arc_delay_calc_);
-  local_sta_->findLocalArrivals(&pt_graph);
-  local_sta_->findLocalRequireds(&pt_graph);
-
-  updateTimingFromPtGraph(&pt_graph);
+  propagate(&pt_graph, Analysis::MinMax, nullptr);
+  updateTimingFromPtGraph(&pt_graph, /*include_output_loads=*/true);
   return true;
 }
 
@@ -145,7 +167,8 @@ std::unique_ptr<PtGraph> LocalGraphIsta::analyzeOnly(sta::Instance* inst, int de
 }
 
 std::unique_ptr<PtGraph> LocalGraphIsta::analyzeOnly(sta::Instance* inst, int depth,
-                                                     AnalyzeTimings* tm)
+                                                     AnalyzeTimings* tm,
+                                                     Analysis analysis)
 {
   if (inst == nullptr)
     return nullptr;
@@ -166,12 +189,7 @@ std::unique_ptr<PtGraph> LocalGraphIsta::analyzeOnly(sta::Instance* inst, int de
   local_sta_->localParasitics()->recomputePtParasitics(pt_graph.get());
   if (tm) { tm->recompute_para_ms += now_ms() - t0; t0 = now_ms(); }
 
-  local_sta_->findLocalDelays(pt_graph.get(), arc_delay_calc_);
-  if (tm) { tm->delays_ms += now_ms() - t0; t0 = now_ms(); }
-  local_sta_->findLocalArrivals(pt_graph.get());
-  if (tm) { tm->arrivals_ms += now_ms() - t0; t0 = now_ms(); }
-  local_sta_->findLocalRequireds(pt_graph.get());
-  if (tm) { tm->requireds_ms += now_ms() - t0; }
+  propagate(pt_graph.get(), analysis, tm);
 
   // NOTE: deliberately NO updateTimingFromPtGraph() — global graph stays
   // frozen; caller reads local values from the returned PtGraph.

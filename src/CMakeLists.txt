@@ -265,8 +265,6 @@ add_subdirectory(tst)
 add_subdirectory(stt)
 add_subdirectory(gpl)
 add_subdirectory(dpl)
-add_subdirectory(tdp)
-add_subdirectory(lgista)
 add_subdirectory(exa)
 add_subdirectory(fin)
 add_subdirectory(ram)
@@ -274,8 +272,13 @@ add_subdirectory(ppl)
 add_subdirectory(rmp)
 add_subdirectory(cgt)
 add_subdirectory(cts)
+add_subdirectory(3dcts)
 add_subdirectory(cut)
 add_subdirectory(grt)
+# The local TDP and LGISTA supply the tdp targets and Tcl commands used by Pin-3D.
+# Compiling the bundled 3ddp as well would register those targets twice.
+add_subdirectory(lgista)
+add_subdirectory(tdp)
 add_subdirectory(tap)
 add_subdirectory(rcx)
 add_subdirectory(psm)
@@ -347,6 +350,7 @@ target_link_libraries(openroad
   rmp
   cgt
   cts
+  dcts
   cut
   grt
   tap

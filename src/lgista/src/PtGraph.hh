@@ -391,6 +391,14 @@ public:
   void setAnalysisPoint(sta::Scene *scene, const sta::MinMax *min_max) {
     scene_ = scene;
     min_max_ = min_max;
+    both_points_ = false;
+  }
+  // After both delay tables are ready, visit both sets of tags together.
+  // Keep apIndex() on the last delay point for single-point readers.
+  void useBothAnalysisPoints() { both_points_ = true; }
+  bool includesAnalysisPoint(sta::DcalcAPIndex ap) const {
+    return ap == apIndex()
+        || (both_points_ && ap == scene_->dcalcAnalysisPtIndex(min_max_->opposite()));
   }
   sta::Scene *scene() const { return scene_; }
   const sta::MinMax *minMax() const { return min_max_; }
@@ -498,6 +506,7 @@ protected:
   std::unordered_map<const sta::Pin*, sta::LibertyPort*> mapped_trial_ports_;
   bool precheck_mode_ = false;
   bool final_eval_mode_ = false;
+  bool both_points_ = false;
   sta::Scene *scene_ = nullptr;
   const sta::MinMax *min_max_ = nullptr;
 

@@ -26,6 +26,7 @@
 #include "cgt/MakeClockGating.h"
 #include "cts/MakeTritoncts.h"
 #include "cts/TritonCTS.h"
+#include "dcts/Make3DCTS.h"
 #include "db_sta/MakeDbSta.hh"
 #include "db_sta/dbNetwork.hh"
 #include "db_sta/dbReadVerilog.hh"
@@ -213,6 +214,7 @@ void OpenRoad::init(Tcl_Interp* tcl_interp,
                                          antenna_checker_,
                                          opendp_);
   grt::initGui(global_router_, db_, logger_);
+
   estimate_parasitics_ = new est::EstimateParasitics(
       logger_, callback_handler_, db_, sta_, stt_builder_, global_router_);
   est::initGui(estimate_parasitics_);
@@ -284,6 +286,7 @@ void OpenRoad::init(Tcl_Interp* tcl_interp,
   ram::initRamGen(tcl_interp);
   grt::initTcl(tcl_interp);
   cts::initTritonCts(tcl_interp);
+  dcts::init3DCTS(tcl_interp);
   tap::initTapcell(tcl_interp);
   mpl::initMacroPlacer(tcl_interp);
   exa::initExample(tcl_interp);

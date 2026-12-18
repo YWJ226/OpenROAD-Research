@@ -69,8 +69,8 @@ class LocalGraphIsta {
   // commit across instances is the optimizer's decision, not the ISTA's.
   void commitToGlobal(PtGraph* pt_graph);
 
-  // Build a stack-allocated PtGraph around one instance, compute local
-  // delays/arrivals/requireds, and write back to the global graph.  Does
+  // Compute min and max delays, arrivals and requireds in the default
+  // scene. Write back the cell and affected loads, including both slews. Does
   // NOT call prepare() (no full-graph updateTiming) — the caller is
   // responsible for the global graph being up to date.  Returns false if
   // the instance has no usable driver.
@@ -106,8 +106,12 @@ class LocalGraphIsta {
     double arrivals_ms = 0;
     double requireds_ms = 0;
   };
+  // Arrivals computes both delay/arrival points but leaves requireds at
+  // their baseline values. Only use it for read-only delay-based costs.
+  enum class Analysis { MinMax, Arrivals, MaxOnly };
   std::unique_ptr<PtGraph> analyzeOnly(sta::Instance* inst, int depth,
-                                       AnalyzeTimings* out_tm);
+                                       AnalyzeTimings* out_tm,
+                                       Analysis analysis = Analysis::MinMax);
 
   // DEMO/convenience only: iterate every leaf instance and analyze it. This
   // imposes an iteration order, which is normally the optimizer's job -- use
@@ -133,6 +137,7 @@ class LocalGraphIsta {
   // Lightweight init that creates LocalSta + ArcDelayCalc WITHOUT calling
   // updateTiming(true).  The global graph must already be built/levelized.
   void ensureInit();
+  void propagate(PtGraph* graph, Analysis analysis, AnalyzeTimings* tm);
 };
 
 }  // namespace lgista

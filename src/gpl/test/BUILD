@@ -25,6 +25,7 @@ TESTS = [
     "simple01-ref",
     "simple01-skip-io",
     "simple01-td",
+    "simple01-td-no-resize",
     "simple01-td-tune",
     "simple01-uniform",
     "simple02",

@@ -12,6 +12,12 @@ or_integration_tests(
     check_buffers
     check_buffers_blockages
     colocated_sinks
+    coincident_clock_sinks
+    coincident_clock_sinks_mixed
+    coincident_clock_sinks_no_clustering
+    coincident_clock_sinks_second_level
+    coincident_clock_sinks_singletons
+    coincident_clock_sinks_small
     check_buffers_blockages_merge
     check_buffer_inference1
     check_buffer_inference2
@@ -63,9 +69,7 @@ target_link_libraries(cts_unittest
     odb
 )
 
-gtest_discover_tests(cts_unittest
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-)
+# gtest_discover_tests call removed
 
 add_dependencies(build_and_test cts_unittest)
 

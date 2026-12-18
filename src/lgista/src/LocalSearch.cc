@@ -385,14 +385,8 @@ LocalPathVisitor::localVisitEdge(PtVertex &from_pt_vertex,
         continue;
       }
 
-      // Single-AP fast path: skip paths whose DcalcAnalysisPt isn't the
-      // PtGraph's target. findLocalDelays is already single-ap (uses
-      // pt_graph->dcalcAnalysisPt()); arrival/required were iterating all
-      // tag-group paths and re-doing work for every ap. For LR scoring
-      // only the target ap matters — non-target paths' arrivals/requireds
-      // are inputs nobody reads. Saves (N-1)/N of propagation work where
-      // N = #DcalcAnalysisPts.
-      if (from_path->dcalcAnalysisPtIndex(this) != pt_graph_->apIndex())
+      // Only propagate paths whose delay tables were computed in this scene.
+      if (!pt_graph_->includesAnalysisPoint(from_path->dcalcAnalysisPtIndex(this)))
         continue;
       const MinMax *min_max = from_path->minMax(this);
       const RiseFall *from_rf = from_path->transition(this);
@@ -636,9 +630,9 @@ LocalPathVisitor::localVisitFromPath(const Pin *from_pin,
       // No derate in local timing; use arc delay directly.
       arc_delay = pt_graph_->arcDelay(pt_edge, arc, pt_graph_->scene()->dcalcAnalysisPtIndex(min_max));
 
-      if (!delayInf(arc_delay, this)) {
-        to_arrival = from_arrival + arc_delay;
-      }
+      if (delayInf(arc_delay, this))
+        return true;
+      to_arrival = from_arrival + arc_delay;
       
       // 调试：记录成功传播的 unclocked paths (已禁用以减少输出)
       // if (is_unclocked && to_tag) {
@@ -812,11 +806,14 @@ LocalRequiredCmp::requiredsSave(PtVertex &pt_vertex,
   PtVertexPathIterator path_iter(pt_vertex, sta, pt_graph);
   while (path_iter.hasNext()) {
     Path *path = path_iter.next();
-    if (pt_graph->isMappedCellTrial()
-        && path->dcalcAnalysisPtIndex(sta) != pt_graph->apIndex())
+    if (!pt_graph->includesAnalysisPoint(path->dcalcAnalysisPtIndex(sta)))
       continue;
     size_t path_index = ptPathIndex(pt_vertex, path);
     Required req = requireds_[path_index];
+    // A different tag can have a fanout even when this path ends at the
+    // local boundary. Keep its copied required time, never the init sentinel.
+    if (delayIsInitValue(req, path->minMax(sta)->opposite()))
+      continue;
     const Required &prev_req = path->required();
     bool changed = !delayEqual(prev_req, req, sta);
     requireds_changed |= changed;

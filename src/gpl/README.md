@@ -27,11 +27,12 @@ Features:
 
 ### Global Placement
 
-When using the `-timing_driven` flag, `gpl` does a virtual `repair_design` 
-to find slacks and
-weight nets with low slack. It adjusts the worst slacks (modified with 
-`-timing_driven_nets_percentage`) using a multiplier (modified with 
-`-timing_driven_net_weight_max`). The multiplier
+With `-timing_driven`, GPL uses net slacks to give critical nets higher
+placement weights. By default it calls the resizer before measuring slack.
+Pass `-timing_driven_no_resize` to measure slack on the current netlist
+and placement. The `-timing_driven_nets_percentage` option selects the
+fraction of nets to reweight and `-timing_driven_net_weight_max` sets their
+maximum weight. The multiplier
 is scaled from the full value for the worst slack, to 1.0 at the
 `timing_driven_nets_percentage` point. Use the `set_wire_rc` command to set
 resistance and capacitance of estimated wires used for timing. 
@@ -61,11 +62,14 @@ Routability-driven arguments
 
 Timing-driven arguments
 - They begin with `-timing_driven`.
-- `-timing_driven_net_reweight_overflow`, `-timing_driven_net_weight_max`, `-timing_driven_nets_percentage`, `keep_resize_below_overflow`
+- `-timing_driven_net_reweight_overflow`, `-timing_driven_net_weight_max`, `-timing_driven_nets_percentage`, `-keep_resize_below_overflow`, `-timing_driven_no_resize`
 
 ```tcl
 global_placement
     [-timing_driven]
+    [-timing_driven_no_resize]
+    [-hbt_info filename]
+    [-hbt_mapidx filename]
     [-routability_driven]
     [-skip_initial_place]
     [-force_center_initial_place]
@@ -106,6 +110,9 @@ global_placement
 | Switch Name | Description |
 | ----- | ----- |
 | `-timing_driven` | Enable timing-driven mode. See [link](#timing-driven-arguments) for timing-specific arguments. |
+| `-hbt_info` | With `-timing_driven`, estimate each mapped cross-tier net through its assigned hybrid bonding terminal (HBT) when computing net slacks and weights. Supply TDP's HBInfo JSON in the same coordinate system as the loaded design. |
+| `-hbt_mapidx` | Optional assignment index file. By default the reader uses the `MapIdx` array embedded in the HBInfo JSON or the TDP companion file `<HBInfo filename>.MapIdx.json`. |
+| `-timing_driven_no_resize` | With `-timing_driven`, compute slacks and net weights on the current placement, skipping buffer insertion and cell resizing at every timing iteration. Use with `-hbt_info` to include fixed HBTs in the RC estimate. This option takes precedence over `-keep_resize_below_overflow` and is off by default. |
 | `-routability_driven` | Enable routability-driven mode. See [link](#routability-driven-arguments) for routability-specific arguments. |
 | `-skip_initial_place` | Skip the initial placement (Biconjugate gradient stabilized, or BiCGSTAB solving) before Nesterov placement. Initial placement improves HPWL by ~5% on large designs. Equivalent to `-initial_place_max_iter 0`. | 
 | `-force_center_initial_place` | Initiate instances at the center of the core (or region) before initial placement, even if they already have a valid ODB location. By default, the placer will use the existing ODB locations if available. |

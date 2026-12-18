@@ -1039,19 +1039,17 @@ PtGraph::writeSlewToGraph(const PtVertex &pt_vertex, sta::Vertex *sta_vertex)
   if (!scene_)
     return;
   sta::Graph *sta_graph = sta_->graph();
-  const sta::MinMax *slew_min_max = min_max_;
-  const float sentinel = slew_min_max->initValue();
-  const size_t ap = apIndex();
-  for (const sta::RiseFall *rf : sta::RiseFall::range()) {
-    if (sta_vertex->slewAnnotated(rf, slew_min_max))
+  for (const auto* mm : sta::MinMax::range()) {
+    const auto ap = scene_->dcalcAnalysisPtIndex(mm);
+    if (!includesAnalysisPoint(ap))
       continue;
-    sta::Slew s = slew(pt_vertex, rf, ap);
-    // Skip writing the init sentinel: it means no local dcalc path reached
-    // this slot, so the global slew is the authoritative value (do not
-    // overwrite it with -INF).
-    if (sta::delayAsFloat(s) == sentinel)
-      continue;
-    sta_graph->setSlew(sta_vertex, rf, ap, s);
+    for (const auto* rf : sta::RiseFall::range()) {
+      if (sta_vertex->slewAnnotated(rf, mm))
+        continue;
+      const auto& value = slew(pt_vertex, rf, ap);
+      if (!sta::delayInf(value, sta_))
+        sta_graph->setSlew(sta_vertex, rf, ap, value);
+    }
   }
 }
 
@@ -1068,6 +1066,8 @@ PtGraph::writePathsToGraph(const PtVertex &pt_vertex, sta::Vertex *sta_vertex)
     return;
   size_t count = pt_tg->pathCount();
   for (size_t i = 0; i < count; i++) {
+    if (!includesAnalysisPoint(pt_paths[i].dcalcAnalysisPtIndex(sta_)))
+      continue;
     sta_paths[i].setArrival(pt_paths[i].arrival());
     sta_paths[i].setRequired(pt_paths[i].required());
   }

@@ -16,7 +16,8 @@ class PtGraph;
 // vertices back onto their backing sta::Vertex in the global graph. Only
 // RefInput / RefOutput / SiblingLoad vertices are written (virtual buffer
 // pins have no global vertex and are skipped). Requires that the PtGraph has
-// been topologically sorted (sortedVertexIds()).
-void updateTimingFromPtGraph(PtGraph* pt_graph);
+// been topologically sorted (sortedVertexIds()). Cell moves also refresh
+// direct output loads so the next net delay uses two updated endpoints.
+void updateTimingFromPtGraph(PtGraph* pt_graph, bool include_output_loads = false);
 
 }  // namespace lgista

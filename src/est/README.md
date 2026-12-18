@@ -130,6 +130,8 @@ Standard Parasitic Exchange Format.
 estimate_parasitics
     -placement|-global_routing
     [-spef_file spef_file]
+    [-hbt_info filename]
+    [-hbt_mapidx filename]
 ```
 
 #### Options
@@ -138,7 +140,14 @@ estimate_parasitics
 | ----- | ----- |
 | `-placement` or `-global_routing` | Either of these flags must be set. Parasitics are estimated based after placement stage versus after global routing stage. |
 | `-spef_file` | Optional. File name to write SPEF files. If more than one corner is available for the design, the files will be written as filename_corner.spef. |
+| `-hbt_info` | With `-placement`, use fixed HBT locations for mapped cross-tier nets. For the i-th net in the serialized `hbCoordinates` object, the location is `grids[MapIdx[i]]` in design database units. Preserve this member order when editing the JSON. |
+| `-hbt_mapidx` | Optional path to the index array when stored separately. The default companion name is `<HBInfo filename>.MapIdx.json`. For a single file, include a top-level `MapIdx` array in HBInfo. |
 
+Each die's pins connect to the assigned HBT location using a separate Steiner tree
+and the placement wire RC configured by `set_wire_rc`. A 6.3 Ω bond connects the
+two trees and adds 0.3 fF at each end. Nets absent from the assignment use the
+ordinary placement estimator. To refresh a timing report after moving cells, run
+`estimate_parasitics -placement` again with the same HBT options.
 
 ## Useful Developer Commands
 

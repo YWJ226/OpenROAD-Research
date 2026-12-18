@@ -212,9 +212,10 @@ lgista::updateTimingFromPtGraph(pt);         // 写回全局(写 API)
 
 1. **延迟引擎一致**:local 用 `makeLocalDelayCalc`(DMP/ElmoreCeff);全局
    `updateTiming` 须为同一套(T2-A 的逐位一致即此证明)。
-2. **单一 analysis point**:示例 liberty 按 `MinMaxAll::max()` 读,读数 ap 取
-   `scene->dcalcAnalysisPtIndex(MinMax::max())`,与 `makePtGraph` 设的
-   `(default scene, max)` 对齐。多 ap 下 PtGraph 内部存储与全局 DcalcAPIndex 会错位。
+2. **分析点**。命令行示例和 `analyzeInstance` 读取默认场景的 Max。
+   `analyzeOnly` 默认计算默认场景内的 Min 和 Max，`analyzeAndCommit` 同时写回两侧。
+   单元 DLS 的 `Analysis::Arrivals` 只更新两侧的延迟、slew 和到达时间，
+   不用于读取候选 required 或 slack。HBT 重匹配用 `Analysis::MaxOnly` 计算 Late slack。
 3. **oracle 读全局图**:对比时直接读 `sta::Graph`(`graph->slew/arcDelay`);用新建
    PtGraph 读全局不可靠(`copyInfoFromVertex` 不镜像引擎 ap 上的 slew)。
 4. **arc delay 按 arc 取值**:`PtGraph::arcDelay(edge,arc,ap)` 与
