@@ -13,4 +13,4 @@
 [submodule "src/tdp"]
 	path = src/tdp
 	url = https://github.com/CODA-Team/3D-TDP.git
-	branch = main
+	branch = tcad
